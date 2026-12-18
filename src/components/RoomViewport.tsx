@@ -438,7 +438,7 @@ export const RoomViewport = forwardRef<RoomViewportHandle, RoomViewportProps>(
 
         for (const item of currItems) {
           const effDims = getEffectiveDimensionsCm(item);
-          const signature = `${effDims.widthCm}x${effDims.depthCm}x${Boolean(item.unfolded)}`;
+          const signature = `${effDims.widthCm}x${effDims.depthCm}x${item.heightCm}x${item.colorTag}x${Boolean(item.unfolded)}`;
           let handle = furnitureHandles.get(item.id);
 
           if (!handle || furnitureSignatures.get(item.id) !== signature) {
@@ -450,6 +450,8 @@ export const RoomViewport = forwardRef<RoomViewportHandle, RoomViewportProps>(
               item.id,
               effDims.widthCm,
               effDims.depthCm,
+              item.heightCm,
+              item.colorTag,
               Boolean(item.unfolded),
               sharedMats,
             );

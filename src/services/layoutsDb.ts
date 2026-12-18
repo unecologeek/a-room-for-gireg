@@ -62,6 +62,7 @@ const OPTIMAL_SEEDS: SeedBlueprint[] = [
     id: 'seed_grand_lit_140',
     name: 'Option Lit 140×200 (Ouest)',
     bedConfig: {
+      ...DEFAULT_BED_CONFIG,
       presetId: 'ikea_140x200',
       mattressWidthCm: 140,
       mattressLengthCm: 200,

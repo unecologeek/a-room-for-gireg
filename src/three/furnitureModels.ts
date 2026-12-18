@@ -242,39 +242,53 @@ function addPart(
   return mesh;
 }
 
-// 1. IKEA BED (Variable width & depth, white frame, headboard at -Z, pillows, duvet)
+// 1. IKEA BED (Variable width, depth, height & color, headboard at -Z, pillows, duvet)
 function populateBedModel(
   group: THREE.Group,
   widthCm: number,
   depthCm: number,
+  heightCm: number,
+  frameColor: string,
   mats: SharedMaterialContext,
   disposables: THREE.BufferGeometry[],
+  matDisposables: THREE.Material[],
 ) {
   const W = cm(widthCm);
   const D = cm(depthCm);
   const frameThick = 0.032;
-  const sideH = 0.30;
-  const baseElevation = 0.10;
-  const headH = 0.92;
-  const footH = 0.38;
+  const headH = Math.max(0.45, cm(heightCm));
+  const scaleY = Math.max(0.68, Math.min(1.38, heightCm / 92));
+  const sideH = 0.28 * scaleY;
+  const baseElevation = 0.10 * scaleY;
+  const footH = Math.min(headH - 0.08, 0.38 * scaleY);
+
+  let frameMat: THREE.MeshStandardMaterial = mats.pineWoodMat;
+  if (frameColor && frameColor.toUpperCase() !== '#E5C89B') {
+    frameMat = new THREE.MeshStandardMaterial({
+      color: frameColor,
+      roughness: 0.48,
+      metalness: 0.02,
+    });
+    matDisposables.push(frameMat);
+  }
 
   // Headboard (-Z)
   addPart(
     group,
-    new THREE.BoxGeometry(W, headH, frameThick),
-    mats.pineWoodMat,
+    new THREE.BoxGeometry(W, headH - 0.02, frameThick),
+    frameMat,
     0,
-    headH / 2,
+    (headH - 0.02) / 2,
     -D / 2 + frameThick / 2,
     disposables,
   );
   // Subtle headboard top cap & decorative horizontal trim
   addPart(
     group,
-    new THREE.BoxGeometry(W + 0.01, 0.025, frameThick + 0.015),
-    mats.pineWoodMat,
+    new THREE.BoxGeometry(W + 0.01, 0.024, frameThick + 0.015),
+    frameMat,
     0,
-    headH + 0.01,
+    headH - 0.012,
     -D / 2 + frameThick / 2,
     disposables,
   );
@@ -283,7 +297,7 @@ function populateBedModel(
   addPart(
     group,
     new THREE.BoxGeometry(W, footH, frameThick),
-    mats.pineWoodMat,
+    frameMat,
     0,
     footH / 2,
     D / 2 - frameThick / 2,
@@ -295,7 +309,7 @@ function populateBedModel(
   addPart(
     group,
     new THREE.BoxGeometry(frameThick, sideH, innerD),
-    mats.pineWoodMat,
+    frameMat,
     -W / 2 + frameThick / 2,
     baseElevation + sideH / 2,
     0,
@@ -304,20 +318,21 @@ function populateBedModel(
   addPart(
     group,
     new THREE.BoxGeometry(frameThick, sideH, innerD),
-    mats.pineWoodMat,
+    frameMat,
     W / 2 - frameThick / 2,
     baseElevation + sideH / 2,
     0,
     disposables,
   );
 
-  // Under-bed pine support plinth
+  // Under-bed support plinth grounded flush at y = 0
+  const plinthH = baseElevation + 0.02;
   addPart(
     group,
-    new THREE.BoxGeometry(W - 0.08, 0.12, innerD - 0.06),
-    mats.pineWoodMat,
+    new THREE.BoxGeometry(W - 0.08, plinthH, innerD - 0.06),
+    frameMat,
     0,
-    0.06,
+    plinthH / 2,
     0,
     disposables,
   );
@@ -326,7 +341,7 @@ function populateBedModel(
   const matW = W - frameThick * 2 - 0.01;
   const matD = innerD - 0.01;
   const matH = 0.21;
-  const matY = 0.26 + matH / 2;
+  const matY = baseElevation + sideH * 0.52 + matH / 2;
   addPart(
     group,
     new THREE.BoxGeometry(matW, matH, matD),
@@ -1198,6 +1213,8 @@ export function createFurnitureMesh(
   id: FurnitureId,
   widthCm: number,
   depthCm: number,
+  heightCm: number,
+  colorHex: string,
   unfolded: boolean,
   mats: SharedMaterialContext,
 ): FurnitureMeshHandle {
@@ -1210,7 +1227,7 @@ export function createFurnitureMesh(
 
   switch (id) {
     case 'bed':
-      populateBedModel(modelGroup, widthCm, depthCm, mats, disposables);
+      populateBedModel(modelGroup, widthCm, depthCm, heightCm, colorHex, mats, disposables, matDisposables);
       break;
     case 'desk':
       populateDeskModel(modelGroup, mats, disposables);

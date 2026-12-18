@@ -30,15 +30,17 @@ import {
   RotateCcw,
   RotateCw,
   SkipForward,
+  SlidersHorizontal,
   Sofa,
   Square,
   SquareSplitVertical,
   Trash2,
   X,
 } from 'lucide-react';
-import { ComponentType, useState } from 'react';
+import { ComponentType, useEffect, useRef, useState } from 'react';
 import { PianoTrackInfo } from '../audio/roomAudio';
 import {
+  BED_COLORS,
   BED_PRESETS,
   computeBedOuterDimensions,
   getEffectiveDimensionsCm,
@@ -165,6 +167,13 @@ export function ControlSidebar({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
   const [draggedFavId, setDraggedFavId] = useState<string | null>(null);
+  const scrollBodyRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (selectedId && !compact && sidebarMode === 'objects') {
+      scrollBodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [selectedId, compact, sidebarMode]);
 
   const selectedItem = items.find((i) => i.id === selectedId) ?? null;
   const bedOuter = computeBedOuterDimensions(bedConfig);
@@ -327,6 +336,21 @@ export function ControlSidebar({
                 className="w-9 h-9 flex items-center justify-center rounded-xl bg-white/85 hover:bg-white text-blue-900 transition-colors cursor-pointer"
               >
                 <RotateCw className="w-4 h-4" />
+              </button>
+            )}
+
+            {selectedItem.id === 'bed' && (
+              <button
+                type="button"
+                onClick={() => {
+                  onChangeSidebarMode('objects');
+                  onToggleCompact();
+                }}
+                title="Réglages du lit (largeur, longueur, hauteur, couleur)"
+                aria-label="Réglages du lit"
+                className="w-9 h-9 flex items-center justify-center rounded-xl bg-white/85 hover:bg-white text-blue-900 transition-colors cursor-pointer"
+              >
+                <SlidersHorizontal className="w-4 h-4" />
               </button>
             )}
 
@@ -556,7 +580,7 @@ export function ControlSidebar({
       </div>
 
       {/* Scrollable Body */}
-      <div className="flex-1 overflow-y-auto thin-scroll p-3 space-y-4">
+      <div ref={scrollBodyRef} className="flex-1 overflow-y-auto thin-scroll p-3 space-y-3">
         {sidebarMode === 'favorites' ? (
           /* TOP FAVORITES (IndexedDB) */
           <div className="space-y-3">
@@ -753,153 +777,72 @@ export function ControlSidebar({
             </div>
           </div>
         ) : (
-          /* OBJECT SELECTION + ACTIVE SETTINGS */
+          /* ACTIVE ITEM INFO & SETTINGS (TOP) + OBJECT SELECTION */
           <>
-            {/* ZONE 1: FURNITURE SELECTION & VISIBILITY */}
-            <section aria-label="Sélection des meubles">
-              <div className="flex items-center justify-between px-1 mb-1.5">
-                <span className="text-[11px] font-semibold text-slate-500">
-                  Meubles ({items.filter((i) => i.visible).length}/{items.length})
-                </span>
-                <div className="flex items-center gap-2 text-[11px]">
-                  <button
-                    type="button"
-                    onClick={() => onSetAllVisible(true)}
-                    className="text-blue-700 hover:underline font-medium cursor-pointer"
-                  >
-                    Tout voir
-                  </button>
-                  <span className="text-slate-400" aria-hidden="true">·</span>
-                  <button
-                    type="button"
-                    onClick={() => onSetAllVisible(false)}
-                    className="text-slate-600 hover:text-slate-900 hover:underline cursor-pointer"
-                  >
-                    Masquer
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                {items.map((item) => {
-                  const Icon = FURNITURE_ICONS[item.id];
-                  const isSelected = selectedId === item.id;
-                  const eff = getEffectiveDimensionsCm(item);
-                  const isWarn =
-                    collisionReport.overlappingIds.has(item.id) ||
-                    collisionReport.doorBlockedIds.has(item.id);
-
-                  return (
-                    <div
-                      key={item.id}
-                      className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl transition-colors ${
-                        isSelected
-                          ? 'bg-blue-600/12 text-slate-900'
-                          : isWarn
-                            ? 'bg-amber-500/15'
-                            : 'hover:bg-white/55'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => onSelect(isSelected ? null : item.id)}
-                        className="flex items-center gap-2.5 flex-1 min-w-0 text-left cursor-pointer"
-                      >
-                        <span
-                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
-                            isSelected
-                              ? 'bg-blue-600 text-white'
-                              : 'bg-white/60 text-slate-700'
-                          }`}
-                        >
-                          <Icon className="w-3.5 h-3.5" />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div
-                            className={`text-xs font-semibold truncate ${
-                              item.visible ? 'text-slate-900' : 'text-slate-400 line-through'
-                            }`}
-                          >
-                            {item.shortName}
-                          </div>
-                          <div className="text-[10px] text-slate-500 font-mono-nums truncate">
-                            {eff.widthCm}×{eff.depthCm} cm
-                          </div>
-                        </div>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => onToggleVisible(item.id)}
-                        className={`p-1.5 rounded-lg transition-colors shrink-0 cursor-pointer ${
-                          item.visible
-                            ? 'text-slate-600 hover:bg-white/80 hover:text-slate-900'
-                            : 'text-slate-400 hover:bg-white/80 hover:text-slate-700'
-                        }`}
-                        aria-label={item.visible ? `Masquer ${item.shortName}` : `Afficher ${item.shortName}`}
-                        title={item.visible ? 'Masquer' : 'Afficher'}
-                      >
-                        {item.visible ? (
-                          <Eye className="w-3.5 h-3.5" />
-                        ) : (
-                          <EyeOff className="w-3.5 h-3.5" />
-                        )}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-
-            {/* ZONE 2: CONTEXTUAL SETTINGS FOR ACTIVE ITEM ONLY */}
+            {/* ZONE 1: ACTIVE ITEM INFO & CONTEXTUAL SETTINGS */}
             {selectedItem && (
               <section
                 aria-label={`Réglages : ${selectedItem.shortName}`}
-                className="p-3 rounded-xl bg-white/55 space-y-3"
+                className="p-3 rounded-xl bg-blue-600/8 space-y-2.5"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <h3 className="text-xs font-semibold text-slate-900 truncate">
                       {selectedItem.name}
                     </h3>
-                    <p className="text-[11px] text-slate-500 font-mono-nums">
+                    <p className="text-[11px] text-slate-600 font-mono-nums">
                       {selectedDims?.widthCm} × {selectedDims?.depthCm} × {selectedDims?.heightCm} cm
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onSelect(null)}
-                    className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-white/70 transition-colors cursor-pointer"
-                    aria-label="Fermer les réglages de cet objet"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onToggleVisible(selectedItem.id)}
+                      className="p-1 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white/75 transition-colors cursor-pointer"
+                      aria-label={selectedItem.visible ? `Masquer ${selectedItem.shortName}` : `Afficher ${selectedItem.shortName}`}
+                      title={selectedItem.visible ? 'Masquer' : 'Afficher'}
+                    >
+                      {selectedItem.visible ? (
+                        <Eye className="w-3.5 h-3.5" />
+                      ) : (
+                        <EyeOff className="w-3.5 h-3.5 text-slate-400" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onSelect(null)}
+                      className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-white/75 transition-colors cursor-pointer"
+                      aria-label="Fermer les réglages de cet objet"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
 
                 {selectedWalls && (
-                  <div className="grid grid-cols-4 gap-1 text-center bg-white/45 rounded-lg py-1.5 px-1 font-mono-nums text-[10px] text-slate-600">
+                  <div className="grid grid-cols-4 gap-1 text-center bg-white/55 rounded-lg py-1 px-1 font-mono-nums text-[10px] text-slate-600">
                     <div>
-                      <span className="block text-slate-400">N</span>
+                      <span className="text-slate-400 mr-1">N</span>
                       <span className="font-semibold text-slate-800">{selectedWalls.north}</span>
                     </div>
                     <div>
-                      <span className="block text-slate-400">S</span>
+                      <span className="text-slate-400 mr-1">S</span>
                       <span className="font-semibold text-slate-800">{selectedWalls.south}</span>
                     </div>
                     <div>
-                      <span className="block text-slate-400">O</span>
+                      <span className="text-slate-400 mr-1">O</span>
                       <span className="font-semibold text-slate-800">{selectedWalls.west}</span>
                     </div>
                     <div>
-                      <span className="block text-slate-400">E</span>
+                      <span className="text-slate-400 mr-1">E</span>
                       <span className="font-semibold text-slate-800">{selectedWalls.east}</span>
                     </div>
                   </div>
                 )}
 
                 {selectedItem.id === 'bed' && (
-                  <div className="space-y-3">
-                    <div className="grid grid-cols-2 gap-1.5">
+                  <div className="space-y-2.5">
+                    <div className="grid grid-cols-2 gap-1">
                       {BED_PRESETS.map((preset) => {
                         const active = bedConfig.presetId === preset.id;
                         const shortLabel = preset.label.split('·')[1]?.trim() ?? preset.label;
@@ -908,10 +851,10 @@ export function ControlSidebar({
                             key={preset.id}
                             type="button"
                             onClick={() => handleSelectBedPreset(preset.id)}
-                            className={`px-2 py-1.5 rounded-lg text-[11px] font-medium transition-colors truncate cursor-pointer ${
+                            className={`px-2 py-1 rounded-lg text-[11px] font-medium transition-colors truncate cursor-pointer ${
                               active
                                 ? 'bg-blue-600 text-white'
-                                : 'bg-white/65 text-slate-700 hover:bg-white'
+                                : 'bg-white/70 text-slate-700 hover:bg-white'
                             }`}
                           >
                             {shortLabel}
@@ -920,9 +863,9 @@ export function ControlSidebar({
                       })}
                     </div>
 
-                    <div className="space-y-2">
+                    <div className="space-y-1.5">
                       <div>
-                        <div className="flex items-center justify-between text-[11px] text-slate-700 mb-1">
+                        <div className="flex items-center justify-between text-[11px] text-slate-700 mb-0.5">
                           <span>Largeur</span>
                           <div className="flex items-center gap-1">
                             <input
@@ -958,7 +901,7 @@ export function ControlSidebar({
                       </div>
 
                       <div>
-                        <div className="flex items-center justify-between text-[11px] text-slate-700 mb-1">
+                        <div className="flex items-center justify-between text-[11px] text-slate-700 mb-0.5">
                           <span>Longueur</span>
                           <div className="flex items-center gap-1">
                             <input
@@ -991,6 +934,98 @@ export function ControlSidebar({
                           }
                           className="w-full studio-slider"
                         />
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between text-[11px] text-slate-700 mb-0.5">
+                          <span>Hauteur</span>
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="number"
+                              min={55}
+                              max={160}
+                              step={1}
+                              value={bedConfig.heightCm ?? 92}
+                              onChange={(e) => {
+                                const v = Math.max(55, Math.min(160, Number(e.target.value) || 92));
+                                onUpdateBedConfig({ ...bedConfig, heightCm: v });
+                              }}
+                              className="w-12 px-1.5 py-0.5 text-right font-mono-nums text-[11px] bg-white/80 rounded-md outline-none"
+                            />
+                            <span className="text-slate-500 font-mono-nums">cm</span>
+                          </div>
+                        </div>
+                        <input
+                          type="range"
+                          min={55}
+                          max={160}
+                          step={1}
+                          value={bedConfig.heightCm ?? 92}
+                          onChange={(e) =>
+                            onUpdateBedConfig({
+                              ...bedConfig,
+                              heightCm: Number(e.target.value),
+                            })
+                          }
+                          className="w-full studio-slider"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between text-[11px] text-slate-700 mb-1">
+                          <span>Couleur</span>
+                          <span className="text-[10px] font-medium text-slate-500 truncate max-w-[120px]">
+                            {BED_COLORS.find(
+                              (c) =>
+                                c.hex.toUpperCase() ===
+                                (bedConfig.frameColor ?? '#E5C89B').toUpperCase(),
+                            )?.label ?? (bedConfig.frameColor ?? '#E5C89B').toUpperCase()}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {BED_COLORS.map((c) => {
+                            const active =
+                              c.hex.toUpperCase() ===
+                              (bedConfig.frameColor ?? '#E5C89B').toUpperCase();
+                            return (
+                              <button
+                                key={c.id}
+                                type="button"
+                                title={c.label}
+                                aria-label={`Couleur ${c.label}`}
+                                onClick={() =>
+                                  onUpdateBedConfig({ ...bedConfig, frameColor: c.hex })
+                                }
+                                style={{ backgroundColor: c.hex }}
+                                className={`w-6 h-6 rounded-lg transition-transform cursor-pointer shadow-sm ${
+                                  active
+                                    ? 'ring-2 ring-blue-600 ring-offset-1 scale-105'
+                                    : 'hover:scale-105'
+                                }`}
+                              />
+                            );
+                          })}
+                          <label
+                            title="Couleur personnalisée"
+                            className="relative w-6 h-6 rounded-lg overflow-hidden bg-gradient-to-tr from-rose-400 via-amber-300 to-sky-400 shadow-sm cursor-pointer hover:scale-105 transition-transform flex items-center justify-center"
+                          >
+                            <input
+                              type="color"
+                              value={bedConfig.frameColor ?? '#E5C89B'}
+                              onChange={(e) =>
+                                onUpdateBedConfig({
+                                  ...bedConfig,
+                                  frameColor: e.target.value,
+                                })
+                              }
+                              aria-label="Couleur personnalisée du lit"
+                              className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
+                            />
+                            <span className="text-[10px] font-bold text-slate-900 pointer-events-none">
+                              +
+                            </span>
+                          </label>
+                        </div>
                       </div>
                     </div>
 
@@ -1190,6 +1225,102 @@ export function ControlSidebar({
                 )}
               </section>
             )}
+
+            {/* ZONE 2: FURNITURE SELECTION & VISIBILITY */}
+            <section aria-label="Sélection des meubles">
+              <div className="flex items-center justify-between px-1 mb-1.5">
+                <span className="text-[11px] font-semibold text-slate-500">
+                  Meubles ({items.filter((i) => i.visible).length}/{items.length})
+                </span>
+                <div className="flex items-center gap-2 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => onSetAllVisible(true)}
+                    className="text-blue-700 hover:underline font-medium cursor-pointer"
+                  >
+                    Tout voir
+                  </button>
+                  <span className="text-slate-400" aria-hidden="true">·</span>
+                  <button
+                    type="button"
+                    onClick={() => onSetAllVisible(false)}
+                    className="text-slate-600 hover:text-slate-900 hover:underline cursor-pointer"
+                  >
+                    Masquer
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                {items.map((item) => {
+                  const Icon = FURNITURE_ICONS[item.id];
+                  const isSelected = selectedId === item.id;
+                  const eff = getEffectiveDimensionsCm(item);
+                  const isWarn =
+                    collisionReport.overlappingIds.has(item.id) ||
+                    collisionReport.doorBlockedIds.has(item.id);
+
+                  return (
+                    <div
+                      key={item.id}
+                      className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl transition-colors ${
+                        isSelected
+                          ? 'bg-blue-600/12 text-slate-900'
+                          : isWarn
+                            ? 'bg-amber-500/15'
+                            : 'hover:bg-white/55'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onSelect(isSelected ? null : item.id)}
+                        className="flex items-center gap-2.5 flex-1 min-w-0 text-left cursor-pointer"
+                      >
+                        <span
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                            isSelected
+                              ? 'bg-blue-600 text-white'
+                              : 'bg-white/60 text-slate-700'
+                          }`}
+                        >
+                          <Icon className="w-3.5 h-3.5" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div
+                            className={`text-xs font-semibold truncate ${
+                              item.visible ? 'text-slate-900' : 'text-slate-400 line-through'
+                            }`}
+                          >
+                            {item.shortName}
+                          </div>
+                          <div className="text-[10px] text-slate-500 font-mono-nums truncate">
+                            {eff.widthCm}×{eff.depthCm} cm
+                          </div>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => onToggleVisible(item.id)}
+                        className={`p-1.5 rounded-lg transition-colors shrink-0 cursor-pointer ${
+                          item.visible
+                            ? 'text-slate-600 hover:bg-white/80 hover:text-slate-900'
+                            : 'text-slate-400 hover:bg-white/80 hover:text-slate-700'
+                        }`}
+                        aria-label={item.visible ? `Masquer ${item.shortName}` : `Afficher ${item.shortName}`}
+                        title={item.visible ? 'Masquer' : 'Afficher'}
+                      >
+                        {item.visible ? (
+                          <Eye className="w-3.5 h-3.5" />
+                        ) : (
+                          <EyeOff className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
           </>
         )}
       </div>

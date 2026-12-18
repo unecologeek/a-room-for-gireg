@@ -21,6 +21,8 @@ export interface BedConfig {
   presetId: BedPresetId;
   mattressWidthCm: number;
   mattressLengthCm: number;
+  heightCm: number;      // Total headboard/bed height (55..160 cm, default 92 cm)
+  frameColor: string;    // Hex color of the bed frame (default '#E5C89B' natural pine)
   includeIkeaFrame: boolean; // +8 cm width, +8 cm length for realistic IKEA frame
 }
 

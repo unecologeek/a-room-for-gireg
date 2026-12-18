@@ -46,9 +46,21 @@ function loadInitialState(): PersistedState {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<PersistedState>;
       if (Array.isArray(parsed.items) && parsed.items.length > 0 && parsed.bedConfig) {
+        const normalizedBed: BedConfig = {
+          ...DEFAULT_BED_CONFIG,
+          ...parsed.bedConfig,
+        };
         return {
-          items: parsed.items,
-          bedConfig: parsed.bedConfig,
+          items: parsed.items.map((item) =>
+            item.id === 'bed'
+              ? {
+                  ...item,
+                  heightCm: item.heightCm ?? normalizedBed.heightCm,
+                  colorTag: item.colorTag || normalizedBed.frameColor,
+                }
+              : item,
+          ),
+          bedConfig: normalizedBed,
           showGrid: parsed.showGrid ?? true,
           wallCutaway: parsed.wallCutaway ?? true,
           snapCm: parsed.snapCm ?? 5,
@@ -269,6 +281,8 @@ export default function App() {
           ...item,
           widthCm: outer.widthCm,
           depthCm: outer.depthCm,
+          heightCm: nextConfig.heightCm,
+          colorTag: nextConfig.frameColor,
           visible: true,
         };
         const clamped = clampToRoomCm(updated, updated.xCm, updated.zCm);
@@ -290,8 +304,22 @@ export default function App() {
 
   // IndexedDB Handlers
   const handleLoadArrangement = useCallback((arrangement: SavedArrangement) => {
-    setBedConfig({ ...arrangement.bedConfig });
-    setItems(arrangement.items.map((i) => ({ ...i })));
+    const normalizedBed: BedConfig = {
+      ...DEFAULT_BED_CONFIG,
+      ...arrangement.bedConfig,
+    };
+    setBedConfig(normalizedBed);
+    setItems(
+      arrangement.items.map((i) =>
+        i.id === 'bed'
+          ? {
+              ...i,
+              heightCm: i.heightCm || normalizedBed.heightCm,
+              colorTag: i.colorTag || normalizedBed.frameColor,
+            }
+          : { ...i },
+      ),
+    );
     setActiveArrangementId(arrangement.id);
   }, []);
 
@@ -428,7 +456,10 @@ export default function App() {
           doorOpenRatio={doorOpenRatio}
           windowOpenRatio={windowOpenRatio}
           imacVideoPlaying={imacVideoPlaying}
-          onSelect={setSelectedId}
+          onSelect={(id) => {
+            setSelectedId(id);
+            if (id !== null) setSidebarMode('objects');
+          }}
           onMoveItem={handleMoveItem}
           onToggleDoor={handleToggleDoor}
           onToggleWindow={handleToggleWindow}

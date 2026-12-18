@@ -73,10 +73,28 @@ export const BED_PRESETS: BedPresetOption[] = [
   },
 ];
 
+export interface BedColorOption {
+  id: string;
+  label: string;
+  hex: string;
+}
+
+export const BED_COLORS: BedColorOption[] = [
+  { id: 'pine', label: 'Pin naturel', hex: '#E5C89B' },
+  { id: 'white', label: 'Blanc', hex: '#F8FAFC' },
+  { id: 'oak', label: 'Chêne clair', hex: '#D4A373' },
+  { id: 'walnut', label: 'Noyer', hex: '#6B4423' },
+  { id: 'anthracite', label: 'Anthracite', hex: '#334155' },
+  { id: 'blue', label: 'Bleu nordique', hex: '#60A5FA' },
+  { id: 'sage', label: 'Vert sauge', hex: '#84A98C' },
+];
+
 export const DEFAULT_BED_CONFIG: BedConfig = {
   presetId: 'ikea_120x200',
   mattressWidthCm: 120,
   mattressLengthCm: 200,
+  heightCm: 92,
+  frameColor: '#E5C89B',
   includeIkeaFrame: false,
 };
 
@@ -97,18 +115,18 @@ export function createInitialFurniture(): FurnitureItemState[] {
   return [
     {
       id: 'bed',
-      name: 'Lit IKEA (pin naturel)',
+      name: 'Lit IKEA',
       shortName: 'Lit',
-      description: 'Lit en bois clair pin naturel avec tête de lit, matelas et couette',
+      description: 'Lit configurable (dimensions, hauteur et couleur) avec matelas et couette',
       category: 'sleeping',
       widthCm: bedDims.widthCm,
       depthCm: bedDims.depthCm,
-      heightCm: 92,
+      heightCm: DEFAULT_BED_CONFIG.heightCm,
       xCm: 68,
       zCm: 87.5,
       rotationDeg: 90, // Headboard East, extending West
       visible: true,
-      colorTag: '#E5C89B',
+      colorTag: DEFAULT_BED_CONFIG.frameColor,
     },
     {
       id: 'desk',
