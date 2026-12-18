@@ -214,18 +214,19 @@ export function ControlSidebar({
     setDraggedFavId(null);
   };
 
-  // COMPACT ICON-ONLY SIDEBAR
+  // COMPACT ICON-ONLY SIDEBAR — Visually distinct color-tinted glass zones
   if (compact) {
     return (
       <aside
         aria-label="Contrôles rapides"
-        className="fixed z-20 bottom-3 left-3 right-3 md:right-auto md:top-[68px] md:bottom-3 md:w-[56px] flex md:flex-col items-center justify-between gap-2 p-2 rounded-2xl bg-white/55 backdrop-blur-md shadow-[0_8px_32px_rgba(15,23,42,0.08)]"
+        className="fixed z-20 bottom-3 left-3 right-3 md:right-auto md:top-[68px] md:bottom-3 md:w-[56px] flex md:flex-col items-center justify-between gap-2 pointer-events-none"
       >
-        <div className="flex md:flex-col items-center gap-1 shrink-0">
+        {/* ZONE 1: Expand & Top Favorites (Neutral frosted glass) */}
+        <div className="pointer-events-auto flex md:flex-col items-center gap-1 p-1.5 rounded-2xl bg-white/65 backdrop-blur-md shadow-[0_6px_24px_rgba(15,23,42,0.08)] shrink-0">
           <button
             type="button"
             onClick={onToggleCompact}
-            className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/60 hover:bg-white/90 text-slate-800 transition-colors shrink-0 cursor-pointer"
+            className="w-9 h-9 flex items-center justify-center rounded-xl bg-white/75 hover:bg-white text-slate-800 transition-colors cursor-pointer"
             title="Déplier le panneau (H)"
             aria-label="Déplier le panneau"
           >
@@ -238,7 +239,7 @@ export function ControlSidebar({
               onChangeSidebarMode('favorites');
               onToggleCompact();
             }}
-            className="w-9 h-9 flex items-center justify-center rounded-xl text-amber-700 bg-amber-500/15 hover:bg-amber-500/25 transition-colors shrink-0 cursor-pointer"
+            className="w-9 h-9 flex items-center justify-center rounded-xl text-amber-700 bg-amber-500/15 hover:bg-amber-500/25 transition-colors cursor-pointer"
             title="Top positions préférées"
             aria-label="Top positions préférées"
           >
@@ -246,8 +247,11 @@ export function ControlSidebar({
           </button>
         </div>
 
-        {/* Furniture selection icons */}
-        <div className="flex md:flex-col items-center gap-1 overflow-x-auto md:overflow-y-auto md:overflow-x-hidden thin-scroll py-0.5 max-w-full">
+        {/* ZONE 2: Furniture Item Selection (Clean light frosted glass) */}
+        <div
+          aria-label="Choix des meubles"
+          className="pointer-events-auto flex md:flex-col items-center gap-1 p-1.5 rounded-2xl bg-white/60 backdrop-blur-md shadow-[0_6px_24px_rgba(15,23,42,0.08)] overflow-x-auto md:overflow-y-auto md:overflow-x-hidden thin-scroll max-w-full"
+        >
           {items.map((item) => {
             const Icon = FURNITURE_ICONS[item.id];
             const isSelected = selectedId === item.id;
@@ -267,8 +271,8 @@ export function ControlSidebar({
                     ? 'bg-blue-600 text-white shadow-sm'
                     : hasWarning
                       ? 'bg-amber-500/20 text-amber-800 hover:bg-amber-500/30'
-                      : 'text-slate-700 hover:bg-white/70'
-                } ${!item.visible ? 'opacity-40' : ''}`}
+                      : 'text-slate-700 hover:bg-white/80'
+                } ${!item.visible ? 'opacity-35' : ''}`}
               >
                 <Icon className="w-4 h-4" />
               </button>
@@ -276,83 +280,94 @@ export function ControlSidebar({
           })}
         </div>
 
-        {/* Contextual active object icon actions + scene tools */}
-        <div className="flex md:flex-col items-center gap-1 shrink-0">
-          {selectedItem && (
-            <>
+        {/* ZONE 3: Active Item Actions (Distinct cobalt-blue tinted glass capsule) */}
+        {selectedItem && (
+          <div
+            aria-label={`Actions sur ${selectedItem.shortName}`}
+            className="pointer-events-auto flex md:flex-col items-center gap-1 p-1.5 rounded-2xl bg-blue-600/22 backdrop-blur-md shadow-[0_6px_24px_rgba(37,99,235,0.16)] shrink-0"
+          >
+            <button
+              type="button"
+              onClick={() => onToggleVisible(selectedItem.id)}
+              title={
+                selectedItem.visible
+                  ? `Masquer ${selectedItem.shortName}`
+                  : `Afficher ${selectedItem.shortName}`
+              }
+              aria-label={selectedItem.visible ? 'Masquer' : 'Afficher'}
+              className="w-9 h-9 flex items-center justify-center rounded-xl bg-white/85 hover:bg-white text-blue-900 transition-colors cursor-pointer"
+            >
+              {selectedItem.visible ? (
+                <Eye className="w-4 h-4" />
+              ) : (
+                <EyeOff className="w-4 h-4 text-slate-500" />
+              )}
+            </button>
+
+            {selectedItem.dockedTo !== 'desk' && (
               <button
                 type="button"
-                onClick={() => onToggleVisible(selectedItem.id)}
-                title={selectedItem.visible ? `Masquer ${selectedItem.shortName}` : `Afficher ${selectedItem.shortName}`}
-                aria-label={selectedItem.visible ? 'Masquer' : 'Afficher'}
-                className="w-9 h-9 flex items-center justify-center rounded-xl bg-white/50 hover:bg-white/90 text-slate-800 transition-colors cursor-pointer"
+                onClick={() => onRotateItem(selectedItem.id, 90)}
+                title={`Pivoter ${selectedItem.shortName} (+90°)`}
+                aria-label="Pivoter +90°"
+                className="w-9 h-9 flex items-center justify-center rounded-xl bg-white/85 hover:bg-white text-blue-900 transition-colors cursor-pointer"
               >
-                {selectedItem.visible ? (
-                  <Eye className="w-4 h-4" />
+                <RotateCw className="w-4 h-4" />
+              </button>
+            )}
+
+            {selectedItem.id === 'chauffeuse' && (
+              <button
+                type="button"
+                onClick={onToggleChauffeuse}
+                title={selectedItem.unfolded ? 'Replier la chauffeuse' : 'Déplier la chauffeuse'}
+                aria-label="Plier ou déplier"
+                className="w-9 h-9 flex items-center justify-center rounded-xl bg-white/85 hover:bg-white text-blue-900 transition-colors cursor-pointer"
+              >
+                {selectedItem.unfolded ? (
+                  <Minimize2 className="w-4 h-4" />
                 ) : (
-                  <EyeOff className="w-4 h-4 text-slate-400" />
+                  <Maximize2 className="w-4 h-4" />
                 )}
               </button>
+            )}
 
-              {selectedItem.dockedTo !== 'desk' && (
-                <button
-                  type="button"
-                  onClick={() => onRotateItem(selectedItem.id, 90)}
-                  title={`Pivoter ${selectedItem.shortName} (+90°)`}
-                  aria-label="Pivoter +90°"
-                  className="w-9 h-9 flex items-center justify-center rounded-xl bg-white/50 hover:bg-white/90 text-slate-800 transition-colors cursor-pointer"
-                >
-                  <RotateCw className="w-4 h-4" />
-                </button>
-              )}
+            {SMART_ORIENT_IDS.has(selectedItem.id) && (
+              <button
+                type="button"
+                onClick={() => onToggleAutoOrient(selectedItem.id)}
+                title={
+                  selectedItem.autoOrient
+                    ? 'Orientation auto active'
+                    : 'Activer orientation auto'
+                }
+                aria-label="Orientation automatique"
+                className={`w-9 h-9 flex items-center justify-center rounded-xl transition-colors cursor-pointer ${
+                  selectedItem.autoOrient
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'bg-white/75 text-slate-600 hover:bg-white'
+                }`}
+              >
+                <Compass className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        )}
 
-              {selectedItem.id === 'chauffeuse' && (
-                <button
-                  type="button"
-                  onClick={onToggleChauffeuse}
-                  title={selectedItem.unfolded ? 'Replier la chauffeuse' : 'Déplier la chauffeuse'}
-                  aria-label="Plier ou déplier"
-                  className="w-9 h-9 flex items-center justify-center rounded-xl bg-white/50 hover:bg-white/90 text-slate-800 transition-colors cursor-pointer"
-                >
-                  {selectedItem.unfolded ? (
-                    <Minimize2 className="w-4 h-4" />
-                  ) : (
-                    <Maximize2 className="w-4 h-4" />
-                  )}
-                </button>
-              )}
-
-              {SMART_ORIENT_IDS.has(selectedItem.id) && (
-                <button
-                  type="button"
-                  onClick={() => onToggleAutoOrient(selectedItem.id)}
-                  title={
-                    selectedItem.autoOrient
-                      ? 'Orientation auto active'
-                      : 'Activer orientation auto'
-                  }
-                  aria-label="Orientation automatique"
-                  className={`w-9 h-9 flex items-center justify-center rounded-xl transition-colors cursor-pointer ${
-                    selectedItem.autoOrient
-                      ? 'bg-blue-600/15 text-blue-700'
-                      : 'bg-white/50 text-slate-500 hover:bg-white/90'
-                  }`}
-                >
-                  <Compass className="w-4 h-4" />
-                </button>
-              )}
-            </>
-          )}
-
+        {/* ZONE 4: Room & Environment Tools (Dark-slate tinted glass capsule) */}
+        <div
+          aria-label="Outils de la pièce"
+          className="pointer-events-auto hidden md:flex flex-col items-center gap-1 p-1.5 rounded-2xl bg-slate-900/72 backdrop-blur-md shadow-[0_6px_24px_rgba(15,23,42,0.18)] shrink-0"
+        >
           <button
             type="button"
             onClick={onToggleDoor}
             title={doorOpenRatio > 0.1 ? 'Fermer la porte' : 'Ouvrir la porte'}
             aria-label="Animer la porte"
-            className={`hidden md:flex w-9 h-9 items-center justify-center rounded-xl transition-colors cursor-pointer ${
+            className={`w-9 h-9 flex items-center justify-center rounded-xl transition-colors cursor-pointer ${
               doorOpenRatio > 0.1
-                ? 'bg-blue-600/15 text-blue-700'
-                : 'text-slate-600 hover:bg-white/70'
+                ? 'bg-sky-400/25 text-sky-200'
+                : 'text-slate-300 hover:bg-white/15 hover:text-white'
             }`}
           >
             <DoorOpen className="w-4 h-4" />
@@ -363,10 +378,10 @@ export function ControlSidebar({
             onClick={onToggleWindow}
             title={windowOpenRatio > 0.1 ? 'Fermer les fenêtres' : 'Ouvrir les fenêtres'}
             aria-label="Animer les fenêtres"
-            className={`hidden md:flex w-9 h-9 items-center justify-center rounded-xl transition-colors cursor-pointer ${
+            className={`w-9 h-9 flex items-center justify-center rounded-xl transition-colors cursor-pointer ${
               windowOpenRatio > 0.1
-                ? 'bg-blue-600/15 text-blue-700'
-                : 'text-slate-600 hover:bg-white/70'
+                ? 'bg-sky-400/25 text-sky-200'
+                : 'text-slate-300 hover:bg-white/15 hover:text-white'
             }`}
           >
             <Columns2 className="w-4 h-4" />
@@ -377,10 +392,10 @@ export function ControlSidebar({
             onClick={onToggleGrid}
             title="Grille 50 cm"
             aria-label="Grille 50 cm"
-            className={`hidden md:flex w-9 h-9 items-center justify-center rounded-xl transition-colors cursor-pointer ${
+            className={`w-9 h-9 flex items-center justify-center rounded-xl transition-colors cursor-pointer ${
               showGrid
-                ? 'bg-blue-600/15 text-blue-700'
-                : 'text-slate-600 hover:bg-white/70'
+                ? 'bg-sky-400/25 text-sky-200'
+                : 'text-slate-300 hover:bg-white/15 hover:text-white'
             }`}
           >
             <Grid3X3 className="w-4 h-4" />
@@ -391,10 +406,10 @@ export function ControlSidebar({
             onClick={onToggleWallCutaway}
             title={wallCutaway ? 'Coupe auto murs activée' : 'Murs complets'}
             aria-label="Coupe murs"
-            className={`hidden md:flex w-9 h-9 items-center justify-center rounded-xl transition-colors cursor-pointer ${
+            className={`w-9 h-9 flex items-center justify-center rounded-xl transition-colors cursor-pointer ${
               wallCutaway
-                ? 'bg-blue-600/15 text-blue-700'
-                : 'text-slate-600 hover:bg-white/70'
+                ? 'bg-sky-400/25 text-sky-200'
+                : 'text-slate-300 hover:bg-white/15 hover:text-white'
             }`}
           >
             <SquareSplitVertical className="w-4 h-4" />
@@ -405,7 +420,7 @@ export function ControlSidebar({
             onClick={onResetLayout}
             title="Réinitialiser la pièce"
             aria-label="Réinitialiser"
-            className="hidden md:flex w-9 h-9 items-center justify-center rounded-xl text-slate-600 hover:bg-white/80 hover:text-slate-900 transition-colors cursor-pointer"
+            className="w-9 h-9 flex items-center justify-center rounded-xl text-slate-300 hover:bg-white/15 hover:text-white transition-colors cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />
           </button>
