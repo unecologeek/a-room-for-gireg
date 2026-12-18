@@ -1,0 +1,6 @@
+{
+  "name": "Gireg's room",
+  "description": "Simulateur 3D interactif d'aménagement de chambre avec meubles sur mesure et lits IKEA à dimensions variables.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
