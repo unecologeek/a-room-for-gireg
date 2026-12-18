@@ -20,6 +20,56 @@ export interface RoomShellHandle {
 
 const cm = (v: number) => v / 100;
 
+function createSunGlowTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createRadialGradient(128, 128, 8, 128, 128, 128);
+  grad.addColorStop(0, 'rgba(255, 250, 205, 0.95)');
+  grad.addColorStop(0.28, 'rgba(253, 224, 71, 0.55)');
+  grad.addColorStop(0.62, 'rgba(251, 146, 60, 0.18)');
+  grad.addColorStop(1, 'rgba(251, 146, 60, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createSunbeamTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createLinearGradient(256, 0, 0, 0);
+  grad.addColorStop(0, 'rgba(254, 240, 138, 0.36)');
+  grad.addColorStop(0.45, 'rgba(253, 224, 71, 0.14)');
+  grad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Soft vertical edge feathering so beam edges never look rectangular
+  ctx.globalCompositeOperation = 'destination-in';
+  const vMask = ctx.createLinearGradient(0, 0, 0, 256);
+  vMask.addColorStop(0, 'rgba(255,255,255,0)');
+  vMask.addColorStop(0.22, 'rgba(255,255,255,1)');
+  vMask.addColorStop(0.78, 'rgba(255,255,255,1)');
+  vMask.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = vMask;
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.globalCompositeOperation = 'source-over';
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 export function buildRoomShell(maxAnisotropy: number, isSoftwareGl: boolean): RoomShellHandle {
   const group = new THREE.Group();
   const disposables: { dispose: () => void }[] = [];
@@ -353,6 +403,151 @@ export function buildRoomShell(maxAnisotropy: number, isSoftwareGl: boolean): Ro
   // Keep reference so doorHitMesh castShadow/visibility works
   void doorLeaf;
 
+  // --- EXTERIOR SUNNY GARDEN VISTA (visible outside East window when opened) ---
+  const exteriorVistaGroup = new THREE.Group();
+  exteriorVistaGroup.visible = false;
+
+  // Sunlit exterior meadow beyond the East wall
+  const meadowMat = new THREE.MeshStandardMaterial({
+    color: 0x7ca64e,
+    roughness: 0.92,
+    metalness: 0.0,
+  });
+  const meadowGeo = new THREE.PlaneGeometry(14.5, 20);
+  const meadow = new THREE.Mesh(meadowGeo, meadowMat);
+  meadow.rotation.x = -Math.PI / 2;
+  meadow.position.set(halfW + T + 7.25, -0.04, -0.5);
+  meadow.receiveShadow = true;
+  exteriorVistaGroup.add(meadow);
+  disposables.push(meadowMat, meadowGeo);
+
+  // Composite multi-part distant trees (trunk + angled branches + 3 layered foliage crowns)
+  const barkMat = new THREE.MeshStandardMaterial({ color: 0x6b4b33, roughness: 0.92 });
+  const leafMats = [
+    new THREE.MeshStandardMaterial({ color: 0x3f7d32, roughness: 0.84 }),
+    new THREE.MeshStandardMaterial({ color: 0x4f923c, roughness: 0.82 }),
+    new THREE.MeshStandardMaterial({ color: 0x68a847, roughness: 0.80 }),
+  ];
+  const crownGeo = new THREE.DodecahedronGeometry(0.75, 1);
+  const trunkGeo = new THREE.CylinderGeometry(0.10, 0.19, 1.5, 8);
+  const branchGeo = new THREE.CylinderGeometry(0.045, 0.085, 0.72, 6);
+  disposables.push(barkMat, ...leafMats, crownGeo, trunkGeo, branchGeo);
+
+  const treeSpecs: Array<{ x: number; z: number; scale: number; rot: number; matIdx: number }> = [
+    { x: 4.5, z: -2.9, scale: 0.95, rot: 0.4, matIdx: 0 },
+    { x: 5.4, z: -0.6, scale: 1.08, rot: 1.6, matIdx: 1 },
+    { x: 4.8, z: 1.9, scale: 0.88, rot: 2.3, matIdx: 2 },
+    { x: 7.2, z: -4.2, scale: 1.25, rot: 0.9, matIdx: 1 },
+    { x: 7.6, z: -1.4, scale: 1.18, rot: 2.9, matIdx: 2 },
+    { x: 7.1, z: 0.9, scale: 1.12, rot: 4.1, matIdx: 0 },
+    { x: 7.9, z: 3.4, scale: 1.32, rot: 5.2, matIdx: 1 },
+    { x: 10.2, z: -5.0, scale: 1.45, rot: 1.1, matIdx: 0 },
+    { x: 10.6, z: -2.4, scale: 1.38, rot: 3.5, matIdx: 2 },
+    { x: 10.4, z: 0.4, scale: 1.52, rot: 0.2, matIdx: 1 },
+    { x: 11.2, z: 2.8, scale: 1.28, rot: 2.7, matIdx: 0 },
+    { x: 12.6, z: -1.0, scale: 1.58, rot: 4.6, matIdx: 2 },
+  ];
+
+  treeSpecs.forEach((spec, idx) => {
+    const tree = new THREE.Group();
+    tree.position.set(spec.x, -0.04, spec.z);
+    tree.rotation.y = spec.rot;
+    tree.scale.setScalar(spec.scale);
+
+    const trunk = new THREE.Mesh(trunkGeo, barkMat);
+    trunk.position.y = 0.75;
+    trunk.castShadow = !isSoftwareGl;
+    trunk.receiveShadow = true;
+    tree.add(trunk);
+
+    const b1 = new THREE.Mesh(branchGeo, barkMat);
+    b1.position.set(0.16, 1.25, 0.05);
+    b1.rotation.z = -0.58;
+    tree.add(b1);
+
+    const b2 = new THREE.Mesh(branchGeo, barkMat);
+    b2.position.set(-0.15, 1.32, -0.06);
+    b2.rotation.z = 0.52;
+    b2.rotation.x = 0.25;
+    tree.add(b2);
+
+    const mainMat = leafMats[spec.matIdx];
+    const altMat = leafMats[(spec.matIdx + 1) % leafMats.length];
+
+    const c1 = new THREE.Mesh(crownGeo, mainMat);
+    c1.position.set(0, 1.95, 0);
+    c1.scale.set(1.05, 0.92, 1.05);
+    c1.castShadow = !isSoftwareGl;
+    tree.add(c1);
+
+    const c2 = new THREE.Mesh(crownGeo, altMat);
+    c2.position.set(0.42, 1.68, 0.24);
+    c2.scale.set(0.76, 0.72, 0.76);
+    tree.add(c2);
+
+    const c3 = new THREE.Mesh(crownGeo, mainMat);
+    c3.position.set(-0.38, 1.72, -0.22);
+    c3.scale.set(0.72, 0.68, 0.72);
+    tree.add(c3);
+
+    const c4 = new THREE.Mesh(crownGeo, altMat);
+    c4.position.set(0.05 + (idx % 2 === 0 ? 0.12 : -0.12), 2.42, 0.05);
+    c4.scale.set(0.64, 0.66, 0.64);
+    tree.add(c4);
+
+    exteriorVistaGroup.add(tree);
+  });
+
+  // Radiant golden Sun & atmospheric halo beyond the East tree line
+  const sunGroup = new THREE.Group();
+  sunGroup.position.set(13.2, 4.1, -2.2);
+
+  const sunGeo = new THREE.SphereGeometry(0.78, 24, 24);
+  const sunMat = new THREE.MeshBasicMaterial({ color: 0xfff5b8, fog: false });
+  const sunSphere = new THREE.Mesh(sunGeo, sunMat);
+  sunGroup.add(sunSphere);
+
+  const sunGlowTex = createSunGlowTexture(maxAnisotropy);
+  const sunHaloGeo = new THREE.CircleGeometry(2.9, 32);
+  const sunHaloMat = new THREE.MeshBasicMaterial({
+    map: sunGlowTex,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    fog: false,
+  });
+  const sunHalo = new THREE.Mesh(sunHaloGeo, sunHaloMat);
+  sunGroup.updateMatrixWorld(true);
+  sunHalo.lookAt(0, 1.5, -0.3);
+  sunGroup.add(sunHalo);
+  exteriorVistaGroup.add(sunGroup);
+  disposables.push(sunGeo, sunMat, sunGlowTex, sunHaloGeo, sunHaloMat);
+
+  // Volumetric golden sunbeams streaming INWARD through the open East window
+  const sunbeamTex = createSunbeamTexture(maxAnisotropy);
+  const sunbeamMat = new THREE.MeshBasicMaterial({
+    map: sunbeamTex,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const sunbeamGeo = new THREE.PlaneGeometry(2.4, 1.35);
+  const sunbeamTop = new THREE.Mesh(sunbeamGeo, sunbeamMat);
+  sunbeamTop.position.set(halfW - 0.95, 1.15, winCenterZ);
+  sunbeamTop.rotation.x = -Math.PI / 2 + 0.36;
+  sunbeamTop.rotation.z = 0.25;
+
+  const sunbeamFloor = new THREE.Mesh(sunbeamGeo, sunbeamMat);
+  sunbeamFloor.position.set(halfW - 1.05, 0.72, winCenterZ);
+  sunbeamFloor.rotation.z = 0.48;
+  exteriorVistaGroup.add(sunbeamTop, sunbeamFloor);
+  disposables.push(sunbeamTex, sunbeamMat, sunbeamGeo);
+
+  group.add(exteriorVistaGroup);
+
   const setOpenings = (doorRatio: number, windowRatio: number) => {
     // Door opens inward (+X/+Z): rotation.y = +angle (0 -> +90°)
     const clampedDoor = Math.max(0, Math.min(1, doorRatio));
@@ -365,6 +560,10 @@ export function buildRoomShell(maxAnisotropy: number, isSoftwareGl: boolean): Ro
     northLeafPivot.rotation.y = -winAngle;
     southLeafPivot.rotation.y = winAngle;
     winSwingGroup.visible = clampedWin > 0.02;
+
+    // Reveal sun, trees & warm sunbeams when window opens
+    exteriorVistaGroup.visible = clampedWin > 0.03;
+    sunbeamMat.opacity = clampedWin * 0.52;
   };
 
   // Default: door slightly ajar inward (35%) and window closed (0%)

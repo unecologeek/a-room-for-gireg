@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FurnitureId } from '../types/room';
+import { createImacNarutoSantaPlayer } from './imacNarutoSanta';
 import {
   createFabricWeaveTexture,
   createIMacScreenTexture,
@@ -41,6 +42,8 @@ export interface SharedMaterialContext {
   decorSlateMat: THREE.MeshStandardMaterial;
   decorSkyMat: THREE.MeshStandardMaterial;
   pineWoodMat: THREE.MeshStandardMaterial;
+  setImacVideoActive: (active: boolean) => void;
+  updateImacVideo: (elapsedSec: number) => void;
   dispose: () => void;
 }
 
@@ -49,6 +52,7 @@ export function createSharedMaterialContext(maxAnisotropy: number): SharedMateri
   const chauffeuseTex = createFabricWeaveTexture('#475569', maxAnisotropy, 6);
   const mattressTex = createFabricWeaveTexture('#F1F5F9', maxAnisotropy, 8);
   const imacTex = createIMacScreenTexture(maxAnisotropy);
+  const imacVideoPlayer = createImacNarutoSantaPlayer(maxAnisotropy);
   const yamahaTex = createYamahaPanelTexture(maxAnisotropy);
 
   const whiteFurnitureMat = new THREE.MeshStandardMaterial({
@@ -141,6 +145,28 @@ export function createSharedMaterialContext(maxAnisotropy: number): SharedMateri
     metalness: 0.02,
   });
 
+  let isVideoActive = false;
+  const setImacVideoActive = (active: boolean) => {
+    if (isVideoActive === active) return;
+    isVideoActive = active;
+    if (active) {
+      imacScreenMat.map = imacVideoPlayer.texture;
+      imacScreenMat.emissiveMap = imacVideoPlayer.texture;
+      imacScreenMat.emissiveIntensity = 0.52;
+    } else {
+      imacScreenMat.map = imacTex;
+      imacScreenMat.emissiveMap = imacTex;
+      imacScreenMat.emissiveIntensity = 0.22;
+    }
+    imacScreenMat.needsUpdate = true;
+  };
+
+  const updateImacVideo = (elapsedSec: number) => {
+    if (isVideoActive) {
+      imacVideoPlayer.renderFrame(elapsedSec);
+    }
+  };
+
   return {
     maxAnisotropy,
     whiteFurnitureMat,
@@ -162,7 +188,10 @@ export function createSharedMaterialContext(maxAnisotropy: number): SharedMateri
     decorSlateMat,
     decorSkyMat,
     pineWoodMat,
+    setImacVideoActive,
+    updateImacVideo,
     dispose: () => {
+      imacVideoPlayer.dispose();
       [
         duvetTex,
         chauffeuseTex,

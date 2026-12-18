@@ -24,16 +24,20 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
+  Play,
   Plus,
   RefreshCw,
   RotateCcw,
   RotateCw,
+  SkipForward,
   Sofa,
+  Square,
   SquareSplitVertical,
   Trash2,
   X,
 } from 'lucide-react';
 import { ComponentType, useState } from 'react';
+import { PianoTrackInfo } from '../audio/roomAudio';
 import {
   BED_PRESETS,
   computeBedOuterDimensions,
@@ -76,6 +80,8 @@ interface ControlSidebarProps {
   sidebarMode: SidebarMode;
   doorOpenRatio: number;
   windowOpenRatio: number;
+  imacVideoPlaying: boolean;
+  playingPianoTrack: PianoTrackInfo | null;
   savedArrangements: SavedArrangement[];
   activeArrangementId: string | null;
   onChangeSidebarMode: (mode: SidebarMode) => void;
@@ -89,6 +95,9 @@ interface ControlSidebarProps {
   onMoveItem: (id: FurnitureId, xCm: number, zCm: number) => void;
   onToggleChauffeuse: () => void;
   onToggleAutoOrient: (id: FurnitureId) => void;
+  onToggleImacVideo: () => void;
+  onTogglePianoMusic: () => void;
+  onNextPianoTrack: () => void;
   onToggleGrid: () => void;
   onToggleWallCutaway: () => void;
   onChangeSnapCm: (snap: number) => void;
@@ -118,6 +127,8 @@ export function ControlSidebar({
   sidebarMode,
   doorOpenRatio,
   windowOpenRatio,
+  imacVideoPlaying,
+  playingPianoTrack,
   savedArrangements,
   activeArrangementId,
   onChangeSidebarMode,
@@ -131,6 +142,9 @@ export function ControlSidebar({
   onMoveItem,
   onToggleChauffeuse,
   onToggleAutoOrient,
+  onToggleImacVideo,
+  onTogglePianoMusic,
+  onNextPianoTrack,
   onToggleGrid,
   onToggleWallCutaway,
   onChangeSnapCm,
@@ -328,6 +342,54 @@ export function ControlSidebar({
                   <Minimize2 className="w-4 h-4" />
                 ) : (
                   <Maximize2 className="w-4 h-4" />
+                )}
+              </button>
+            )}
+
+            {selectedItem.id === 'imac' && (
+              <button
+                type="button"
+                onClick={onToggleImacVideo}
+                title={
+                  imacVideoPlaying
+                    ? 'Arrêter le générique sur l’iMac'
+                    : 'Lancer le générique Gireg Noël sur l’iMac'
+                }
+                aria-label={imacVideoPlaying ? 'Arrêter la vidéo iMac' : 'Lire la vidéo iMac'}
+                className={`w-9 h-9 flex items-center justify-center rounded-xl transition-colors cursor-pointer ${
+                  imacVideoPlaying
+                    ? 'bg-orange-500 text-white shadow-sm'
+                    : 'bg-white/85 hover:bg-white text-blue-900'
+                }`}
+              >
+                {imacVideoPlaying ? (
+                  <Square className="w-3.5 h-3.5" />
+                ) : (
+                  <Play className="w-4 h-4" />
+                )}
+              </button>
+            )}
+
+            {selectedItem.id === 'piano' && (
+              <button
+                type="button"
+                onClick={onTogglePianoMusic}
+                title={
+                  playingPianoTrack
+                    ? `Arrêter (${playingPianoTrack.artist} · ${playingPianoTrack.title})`
+                    : 'Jouer un morceau BTS ou Starmania'
+                }
+                aria-label={playingPianoTrack ? 'Arrêter le piano' : 'Jouer du piano'}
+                className={`w-9 h-9 flex items-center justify-center rounded-xl transition-colors cursor-pointer ${
+                  playingPianoTrack
+                    ? 'bg-emerald-500 text-white shadow-sm'
+                    : 'bg-white/85 hover:bg-white text-blue-900'
+                }`}
+              >
+                {playingPianoTrack ? (
+                  <Square className="w-3.5 h-3.5" />
+                ) : (
+                  <Music className="w-4 h-4" />
                 )}
               </button>
             )}
@@ -966,6 +1028,50 @@ export function ControlSidebar({
                   </button>
                 )}
 
+                {selectedItem.id === 'piano' && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={onTogglePianoMusic}
+                        className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                          playingPianoTrack
+                            ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                            : 'bg-white/75 hover:bg-white text-slate-800'
+                        }`}
+                      >
+                        {playingPianoTrack ? (
+                          <>
+                            <Square className="w-3.5 h-3.5" />
+                            <span>Arrêter</span>
+                          </>
+                        ) : (
+                          <>
+                            <Music className="w-3.5 h-3.5" />
+                            <span>Jouer BTS / Starmania</span>
+                          </>
+                        )}
+                      </button>
+                      {playingPianoTrack && (
+                        <button
+                          type="button"
+                          onClick={onNextPianoTrack}
+                          title="Morceau aléatoire suivant"
+                          aria-label="Morceau aléatoire suivant"
+                          className="p-2 rounded-lg bg-white/75 hover:bg-white text-slate-700 transition-colors cursor-pointer"
+                        >
+                          <SkipForward className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-600 leading-relaxed">
+                      {playingPianoTrack
+                        ? `En lecture : ${playingPianoTrack.artist} — ${playingPianoTrack.title}`
+                        : 'Cliquez sur le clavier en 3D pour jouer un morceau aléatoire (BTS ou Starmania).'}
+                    </p>
+                  </div>
+                )}
+
                 {SMART_ORIENT_IDS.has(selectedItem.id) && (
                   <button
                     type="button"
@@ -987,9 +1093,32 @@ export function ControlSidebar({
                 )}
 
                 {selectedItem.dockedTo === 'desk' && (
-                  <p className="text-[11px] text-slate-600 leading-relaxed">
-                    Posé sur le bureau. Déplacez le bureau pour repositionner l’ensemble.
-                  </p>
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      onClick={onToggleImacVideo}
+                      className={`w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                        imacVideoPlaying
+                          ? 'bg-orange-500 text-white hover:bg-orange-600'
+                          : 'bg-white/75 hover:bg-white text-slate-800'
+                      }`}
+                    >
+                      {imacVideoPlaying ? (
+                        <>
+                          <Square className="w-3.5 h-3.5" />
+                          <span>Arrêter le générique Gireg Noël</span>
+                        </>
+                      ) : (
+                        <>
+                          <Play className="w-3.5 h-3.5" />
+                          <span>Lancer le générique Gireg Noël</span>
+                        </>
+                      )}
+                    </button>
+                    <p className="text-[11px] text-slate-600 leading-relaxed">
+                      Cliquez directement sur l’iMac en 3D pour lancer ou arrêter l’écran. Déplacez le bureau pour repositionner l’ensemble.
+                    </p>
+                  </div>
                 )}
 
                 {selectedItem.dockedTo !== 'desk' && (

@@ -1,4 +1,6 @@
+import { Music, SkipForward, Square } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PianoTrackInfo, roomAudio } from './audio/roomAudio';
 import { ControlSidebar, SidebarMode } from './components/ControlSidebar';
 import { RoomViewport, RoomViewportHandle } from './components/RoomViewport';
 import { ScansModal } from './components/ScansModal';
@@ -81,6 +83,8 @@ export default function App() {
   const [sidebarMode, setSidebarMode] = useState<SidebarMode>('objects');
   const [doorOpenRatio, setDoorOpenRatio] = useState<number>(0.35);
   const [windowOpenRatio, setWindowOpenRatio] = useState<number>(0);
+  const [imacVideoPlaying, setImacVideoPlaying] = useState<boolean>(false);
+  const [playingPianoTrack, setPlayingPianoTrack] = useState<PianoTrackInfo | null>(null);
   const [scansOpen, setScansOpen] = useState<boolean>(false);
 
   // IndexedDB Saved Arrangements
@@ -106,7 +110,40 @@ export default function App() {
   }, []);
 
   const handleToggleWindow = useCallback(() => {
-    setWindowOpenRatio((r) => (r > 0.15 ? 0 : 0.92));
+    setWindowOpenRatio((r) => {
+      const next = r > 0.15 ? 0 : 0.92;
+      roomAudio.setBirdsActive(next > 0.15);
+      return next;
+    });
+  }, []);
+
+  const handleChangeWindowOpen = useCallback((ratio: number) => {
+    setWindowOpenRatio(ratio);
+    roomAudio.setBirdsActive(ratio > 0.15);
+  }, []);
+
+  useEffect(() => {
+    roomAudio.setBirdsActive(windowOpenRatio > 0.15);
+  }, [windowOpenRatio]);
+
+  useEffect(() => {
+    return () => {
+      roomAudio.dispose();
+    };
+  }, []);
+
+  const handleToggleImacVideo = useCallback(() => {
+    setImacVideoPlaying((playing) => !playing);
+  }, []);
+
+  const handleTogglePianoMusic = useCallback(() => {
+    const track = roomAudio.toggleRandomPianoTrack();
+    setPlayingPianoTrack(track);
+  }, []);
+
+  const handleNextPianoTrack = useCallback(() => {
+    const track = roomAudio.playAnotherRandomTrack();
+    setPlayingPianoTrack(track);
   }, []);
 
   const viewportRef = useRef<RoomViewportHandle>(null);
@@ -198,11 +235,27 @@ export default function App() {
 
   const handleToggleVisible = useCallback((id: FurnitureId) => {
     setItems((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, visible: !item.visible } : item)),
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        const nextVisible = !item.visible;
+        if (!nextVisible && (id === 'imac' || id === 'desk')) {
+          setImacVideoPlaying(false);
+        }
+        if (!nextVisible && id === 'piano') {
+          roomAudio.stopPiano();
+          setPlayingPianoTrack(null);
+        }
+        return { ...item, visible: nextVisible };
+      }),
     );
   }, []);
 
   const handleSetAllVisible = useCallback((visible: boolean) => {
+    if (!visible) {
+      setImacVideoPlaying(false);
+      roomAudio.stopPiano();
+      setPlayingPianoTrack(null);
+    }
     setItems((prev) => prev.map((item) => ({ ...item, visible })));
   }, []);
 
@@ -374,10 +427,13 @@ export default function App() {
           snapCm={snapCm}
           doorOpenRatio={doorOpenRatio}
           windowOpenRatio={windowOpenRatio}
+          imacVideoPlaying={imacVideoPlaying}
           onSelect={setSelectedId}
           onMoveItem={handleMoveItem}
           onToggleDoor={handleToggleDoor}
           onToggleWindow={handleToggleWindow}
+          onToggleImacVideo={handleToggleImacVideo}
+          onTogglePianoMusic={handleTogglePianoMusic}
         />
       </main>
 
@@ -484,6 +540,8 @@ export default function App() {
         sidebarMode={sidebarMode}
         doorOpenRatio={doorOpenRatio}
         windowOpenRatio={windowOpenRatio}
+        imacVideoPlaying={imacVideoPlaying}
+        playingPianoTrack={playingPianoTrack}
         savedArrangements={savedArrangements}
         activeArrangementId={activeArrangementId}
         onChangeSidebarMode={setSidebarMode}
@@ -497,11 +555,14 @@ export default function App() {
         onMoveItem={handleMoveItem}
         onToggleChauffeuse={handleToggleChauffeuse}
         onToggleAutoOrient={handleToggleAutoOrient}
+        onToggleImacVideo={handleToggleImacVideo}
+        onTogglePianoMusic={handleTogglePianoMusic}
+        onNextPianoTrack={handleNextPianoTrack}
         onToggleGrid={() => setShowGrid((g) => !g)}
         onToggleWallCutaway={() => setWallCutaway((c) => !c)}
         onChangeSnapCm={setSnapCm}
         onChangeDoorOpen={setDoorOpenRatio}
-        onChangeWindowOpen={setWindowOpenRatio}
+        onChangeWindowOpen={handleChangeWindowOpen}
         onToggleDoor={handleToggleDoor}
         onToggleWindow={handleToggleWindow}
         onLoadArrangement={handleLoadArrangement}
@@ -513,6 +574,41 @@ export default function App() {
         onRestoreDefaults={handleRestoreDefaults}
         onResetLayout={handleResetLayout}
       />
+
+      {playingPianoTrack && (
+        <div
+          aria-live="polite"
+          className="fixed bottom-3 right-3 z-20 flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white/65 backdrop-blur-md shadow-[0_8px_28px_rgba(15,23,42,0.12)] text-slate-900"
+        >
+          <span className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
+            <Music className="w-3.5 h-3.5" />
+          </span>
+          <div className="min-w-0 max-w-[190px]">
+            <div className="text-[10px] font-semibold uppercase tracking-wide text-blue-700">
+              {playingPianoTrack.artist}
+            </div>
+            <div className="text-xs font-semibold truncate">{playingPianoTrack.title}</div>
+          </div>
+          <button
+            type="button"
+            onClick={handleNextPianoTrack}
+            title="Morceau aléatoire suivant"
+            aria-label="Morceau aléatoire suivant"
+            className="p-1.5 rounded-lg bg-white/75 hover:bg-white text-slate-700 transition-colors cursor-pointer"
+          >
+            <SkipForward className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={handleTogglePianoMusic}
+            title="Arrêter la musique"
+            aria-label="Arrêter la musique"
+            className="p-1.5 rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition-colors cursor-pointer"
+          >
+            <Square className="w-3 h-3" />
+          </button>
+        </div>
+      )}
 
       <ScansModal open={scansOpen} onClose={() => setScansOpen(false)} />
     </div>

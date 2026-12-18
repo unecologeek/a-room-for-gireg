@@ -53,10 +53,13 @@ interface RoomViewportProps {
   snapCm: number;
   doorOpenRatio: number;
   windowOpenRatio: number;
+  imacVideoPlaying: boolean;
   onSelect: (id: FurnitureId | null) => void;
   onMoveItem: (id: FurnitureId, xCm: number, zCm: number, rotationDeg?: number) => void;
   onToggleDoor: () => void;
   onToggleWindow: () => void;
+  onToggleImacVideo: () => void;
+  onTogglePianoMusic: () => void;
 }
 
 function getCameraPresetVectors(preset: CameraPreset): {
@@ -99,10 +102,13 @@ export const RoomViewport = forwardRef<RoomViewportHandle, RoomViewportProps>(
       snapCm,
       doorOpenRatio,
       windowOpenRatio,
+      imacVideoPlaying,
       onSelect,
       onMoveItem,
       onToggleDoor,
       onToggleWindow,
+      onToggleImacVideo,
+      onTogglePianoMusic,
     },
     ref,
   ) {
@@ -119,10 +125,13 @@ export const RoomViewport = forwardRef<RoomViewportHandle, RoomViewportProps>(
       snapCm,
       doorOpenRatio,
       windowOpenRatio,
+      imacVideoPlaying,
       onSelect,
       onMoveItem,
       onToggleDoor,
       onToggleWindow,
+      onToggleImacVideo,
+      onTogglePianoMusic,
     });
     propsRef.current = {
       items,
@@ -133,10 +142,13 @@ export const RoomViewport = forwardRef<RoomViewportHandle, RoomViewportProps>(
       snapCm,
       doorOpenRatio,
       windowOpenRatio,
+      imacVideoPlaying,
       onSelect,
       onMoveItem,
       onToggleDoor,
       onToggleWindow,
+      onToggleImacVideo,
+      onTogglePianoMusic,
     };
 
     const sceneApiRef = useRef<{
@@ -199,7 +211,7 @@ export const RoomViewport = forwardRef<RoomViewportHandle, RoomViewportProps>(
       const scene = new THREE.Scene();
       const bgHex = 0xeceef2;
       scene.background = new THREE.Color(bgHex);
-      scene.fog = new THREE.Fog(bgHex, 11, 24);
+      scene.fog = new THREE.Fog(bgHex, 16, 36);
 
       const pmremGenerator = new THREE.PMREMGenerator(renderer);
       const envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -282,9 +294,12 @@ export const RoomViewport = forwardRef<RoomViewportHandle, RoomViewportProps>(
       let disposed = false;
       let activeTransition = false;
       let lastTime = performance.now();
+      let videoStartMs: number | null = null;
+      let lastVideoDrawMs = 0;
       let currentDoorRatio = propsRef.current.doorOpenRatio;
       let currentWindowRatio = propsRef.current.windowOpenRatio;
       roomShell.setOpenings(currentDoorRatio, currentWindowRatio);
+      keyLight.intensity = 1.55 + currentWindowRatio * 0.55;
 
       function afterDraw(cb: () => void) {
         if (disposed) return;
@@ -354,7 +369,28 @@ export const RoomViewport = forwardRef<RoomViewportHandle, RoomViewportProps>(
             if (Math.abs(currentDoorRatio - targetDoor) <= 0.002) currentDoorRatio = targetDoor;
             if (Math.abs(currentWindowRatio - targetWin) <= 0.002) currentWindowRatio = targetWin;
             roomShell.setOpenings(currentDoorRatio, currentWindowRatio);
+            keyLight.intensity = 1.55 + currentWindowRatio * 0.55;
             renderDirty = true;
+          }
+
+          // Animate Naruto-Santa Gireg loop on the 27" iMac screen when active
+          const currItems = propsRef.current.items;
+          const imacObj = currItems.find((i) => i.id === 'imac');
+          const deskObj = currItems.find((i) => i.id === 'desk');
+          const isVideoPlaying =
+            propsRef.current.imacVideoPlaying && Boolean(imacObj?.visible && deskObj?.visible);
+          if (isVideoPlaying) {
+            if (videoStartMs === null) {
+              videoStartMs = now;
+              lastVideoDrawMs = 0;
+            }
+            if (isSoftwareGl || now - lastVideoDrawMs >= 28) {
+              sharedMats.updateImacVideo((now - videoStartMs) / 1000);
+              lastVideoDrawMs = now;
+            }
+            renderDirty = true;
+          } else {
+            videoStartMs = null;
           }
 
           roomShell.updateWallCutaway(camera.position, propsRef.current.wallCutaway);
@@ -389,11 +425,16 @@ export const RoomViewport = forwardRef<RoomViewportHandle, RoomViewportProps>(
           selectedId: currSelected,
           collisionReport: report,
           showGrid: currGrid,
+          imacVideoPlaying: currImacVideo,
         } = propsRef.current;
 
         roomShell.setGridVisible(currGrid);
 
         const deskItem = currItems.find((i) => i.id === 'desk');
+        const imacItem = currItems.find((i) => i.id === 'imac');
+        sharedMats.setImacVideoActive(
+          currImacVideo && Boolean(imacItem?.visible && deskItem?.visible),
+        );
 
         for (const item of currItems) {
           const effDims = getEffectiveDimensionsCm(item);
@@ -500,6 +541,7 @@ export const RoomViewport = forwardRef<RoomViewportHandle, RoomViewportProps>(
       raycaster.layers.set(1);
 
       let draggingId: FurnitureId | null = null;
+      let pointerDownHitId: FurnitureId | null = null;
       let dragOffsetXCm = 0;
       let dragOffsetZCm = 0;
       let pointerDownX = 0;
@@ -552,12 +594,14 @@ export const RoomViewport = forwardRef<RoomViewportHandle, RoomViewportProps>(
         if (e.button !== 0) return;
         pointerDownX = e.clientX;
         pointerDownY = e.clientY;
+        pointerDownHitId = null;
         const picked = pickSceneTarget(e);
 
         if (picked?.kind === 'furniture') {
           const hitId = picked.id;
+          pointerDownHitId = hitId;
           propsRef.current.onSelect(hitId);
-          // If clicking iMac, drag the desk underneath it!
+          // If clicking iMac, dragging still moves the desk underneath it!
           const moveTargetId: FurnitureId = hitId === 'imac' ? 'desk' : hitId;
           const targetItem = propsRef.current.items.find((i) => i.id === moveTargetId);
           const floorPt = getFloorPointCm(e);
@@ -566,7 +610,7 @@ export const RoomViewport = forwardRef<RoomViewportHandle, RoomViewportProps>(
             dragOffsetXCm = targetItem.xCm - floorPt.xCm;
             dragOffsetZCm = targetItem.zCm - floorPt.zCm;
             controls.enabled = false;
-            renderer.domElement.style.cursor = 'grabbing';
+            renderer.domElement.style.cursor = hitId === 'imac' ? 'pointer' : 'grabbing';
             renderer.domElement.setPointerCapture(e.pointerId);
           }
         }
@@ -574,6 +618,7 @@ export const RoomViewport = forwardRef<RoomViewportHandle, RoomViewportProps>(
 
       const onPointerMove = (e: PointerEvent) => {
         if (draggingId) {
+          renderer.domElement.style.cursor = 'grabbing';
           const floorPt = getFloorPointCm(e);
           const targetItem = propsRef.current.items.find((i) => i.id === draggingId);
           if (!floorPt || !targetItem) return;
@@ -624,7 +669,7 @@ export const RoomViewport = forwardRef<RoomViewportHandle, RoomViewportProps>(
 
         const picked = pickSceneTarget(e);
         const hitId = picked?.kind === 'furniture' ? picked.id : null;
-        if (picked?.kind === 'opening') {
+        if (picked?.kind === 'opening' || hitId === 'imac' || hitId === 'piano') {
           renderer.domElement.style.cursor = 'pointer';
         } else {
           renderer.domElement.style.cursor = hitId ? 'grab' : 'default';
@@ -636,22 +681,40 @@ export const RoomViewport = forwardRef<RoomViewportHandle, RoomViewportProps>(
       };
 
       const onPointerUp = (e: PointerEvent) => {
+        const distMoved = Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY);
+        const clickedImac = distMoved < 5 && pointerDownHitId === 'imac';
+        const clickedPiano = distMoved < 5 && pointerDownHitId === 'piano';
+        pointerDownHitId = null;
+
         if (draggingId) {
           draggingId = null;
           controls.enabled = true;
-          renderer.domElement.style.cursor = hoveredId ? 'grab' : 'default';
+          renderer.domElement.style.cursor =
+            hoveredId === 'imac' || hoveredId === 'piano'
+              ? 'pointer'
+              : hoveredId
+                ? 'grab'
+                : 'default';
           if (renderer.domElement.hasPointerCapture(e.pointerId)) {
             renderer.domElement.releasePointerCapture(e.pointerId);
+          }
+          if (clickedImac) {
+            propsRef.current.onToggleImacVideo();
+          } else if (clickedPiano) {
+            propsRef.current.onTogglePianoMusic();
           }
           return;
         }
 
-        const distMoved = Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY);
         if (distMoved < 5) {
           const picked = pickSceneTarget(e);
           if (picked?.kind === 'opening') {
             if (picked.opening === 'door') propsRef.current.onToggleDoor();
             else propsRef.current.onToggleWindow();
+          } else if (picked?.kind === 'furniture' && picked.id === 'imac') {
+            propsRef.current.onToggleImacVideo();
+          } else if (picked?.kind === 'furniture' && picked.id === 'piano') {
+            propsRef.current.onTogglePianoMusic();
           } else if (!picked) {
             propsRef.current.onSelect(null);
           }
@@ -725,7 +788,16 @@ export const RoomViewport = forwardRef<RoomViewportHandle, RoomViewportProps>(
     // Synchronize React state changes to the persistent Three.js scene
     useEffect(() => {
       sceneApiRef.current?.syncScene();
-    }, [items, selectedId, collisionReport, showGrid, wallCutaway, doorOpenRatio, windowOpenRatio]);
+    }, [
+      items,
+      selectedId,
+      collisionReport,
+      showGrid,
+      wallCutaway,
+      doorOpenRatio,
+      windowOpenRatio,
+      imacVideoPlaying,
+    ]);
 
     return (
       <div className="relative w-full h-full">
